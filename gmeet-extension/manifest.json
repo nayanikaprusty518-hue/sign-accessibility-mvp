@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "SignTalk AI Assist",
+  "version": "3.0",
+  "description": "Subtitles and text-to-speech engine bridge for Google Meet.",
+  "permissions": [
+    "storage"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://meet.google.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_end"
+    }
+  ]
+}

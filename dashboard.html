@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SignTalk AI Dashboard Panel</title>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #121212; color: white; text-align: center; margin: 0; padding: 20px; }
+        .container { max-width: 700px; margin: auto; background: #1e1e1e; padding: 30px; border-radius: 16px; border: 1px solid #333; box-shadow: 0 8px 32px rgba(0,0,0,0.5); }
+        h1 { color: #4285F4; margin-bottom: 5px; }
+        .video-box { position: relative; width: 100%; max-width: 640px; margin: 20px auto; border-radius: 12px; overflow: hidden; border: 2px solid #4285F4; background: #000; }
+        video, canvas { width: 100%; height: auto; display: block; }
+        canvas { position: absolute; top: 0; left: 0; pointer-events: none; }
+        .output-box { background: #2d2d2d; padding: 15px; border-radius: 8px; font-size: 24px; font-weight: bold; color: #34A853; margin-top: 20px; min-height: 40px; border: 1px solid #444; }
+        .status { font-size: 14px; color: #9aa0a6; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>SignTalk AI Control Panel</h1>
+    <p class="status"><strong>Connection Guide:</strong> Keep this dashboard running side-by-side with your Google Meet tab.<br>Ensure you launched this window via the Google Meet Console command.</p>
+    
+    <div class="video-box">
+        <video id="webcam" autoplay playsinline></video>
+        <canvas id="output_canvas"></canvas>
+    </div>
+
+    <div style="font-size: 14px; color: #aaa; text-transform: uppercase; letter-spacing: 1px;">Last Translated Sign Statement:</div>
+    <div id="output-text" class="output-box">Initializing AI Engine...</div>
+</div>
+
+<script>
+    const videoElement = document.getElementById('webcam');
+    const canvasElement = document.getElementById('output_canvas');
+    const canvasCtx = canvasElement.getContext('2d');
+    const outputText = document.getElementById('output-text');
+
+    let lastWord = "";
+
+    // Perfected Cartesian space Euclidean metric distance formula
+    function calculateDistance(p1, p2) {
+        return Math.sqrt(Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2) + Math.pow(p1.z - p2.z, 2));
+    }
+
+    function interpretGesture(landmarks) {
+        const indexExtended = landmarks[8].y < landmarks[6].y;
+        const middleExtended = landmarks[12].y < landmarks[10].y;
+        const ringExtended = landmarks[16].y < landmarks[14].y;
+        const pinkyExtended = landmarks[20].y < landmarks[18].y;
+
+        if (indexExtended && middleExtended && ringExtended && pinkyExtended) return "Hello";
+        if (!indexExtended && !middleExtended && !ringExtended && !pinkyExtended) return "Yes";
+        if (indexExtended && middleExtended && !ringExtended && !pinkyExtended) return "No";
+        if (indexExtended && !middleExtended && !ringExtended && !pinkyExtended) return "Help";
+        return null;
+    }
+
+    const hands = new Hands({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+    });
+
+    hands.setOptions({
+        maxNumHands: 1,
+        modelComplexity: 1,
+        minDetectionConfidence: 0.7,
+        minTrackingConfidence: 0.7
+    });
+
+    hands.onResults((results) => {
+        // Clear canvas layout elements before rendering fresh tracking layers
+        canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+        
+        if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+            const handLandmarks = results.multiHandLandmarks[0];
+            
+            // Map tracking frame boundaries dynamically
+            canvasElement.width = videoElement.videoWidth;
+            canvasElement.height = videoElement.videoHeight;
+            
+            // Draw clean green coordinate joints mapping indicators
+            for (const landmark of handLandmarks) {
+                const x = landmark.x * canvasElement.width;
+                const y = landmark.y * canvasElement.height;
+                canvasCtx.beginPath();
+                canvasCtx.arc(x, y, 5, 0, 2 * Math.PI);
+                canvasCtx.fillStyle = '#00FF00';
+                canvasCtx.fill();
+            }
+
+            const currentWord = interpretGesture(handLandmarks);
+            if (currentWord && currentWord !== lastWord) {
+                outputText.innerText = currentWord;
+                lastWord = currentWord;
+
+                console.log(`[AI Core] Transmitting: "${currentWord}" to parent window.`);
+
+                // Unified Cross-Tab Messaging Routing Pipeline 
+                if (window.opener) {
+                    window.opener.postMessage({ type: "SIGNTALK_TEXT", text: currentWord }, "*");
+                } else if (window.parent && window.parent !== window) {
+                    window.parent.postMessage({ type: "SIGNTALK_TEXT", text: currentWord }, "*");
+                } else {
+                    console.warn("Connection Warning: Parent connection channel missing. Open via Google Meet window console context.");
+                }
+            }
+        }
+    });
+
+    // Fire hardware capture lens loop allocations
+    navigator.mediaDevices.getUserMedia({ video: true }).then((stream) => {
+        videoElement.srcObject = stream;
+        outputText.innerText = "Listening for gestures...";
+        
+        const camera = new Camera(videoElement, {
+            onFrame: async () => {
+                await hands.send({ image: videoElement });
+            },
+            width: 640,
+            height: 480
+        });
+        camera.start();
+    }).catch(err => {
+        outputText.innerText = "Camera Access Blocked / Busy";
+        console.error(err);
+    });
+</script>
+</body>
+</html>
